@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contract Cost Calculator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:            #131313;
+      --surface:       #1c1c1c;
+      --surface-2:     #242424;
+      --surface-3:     #2a2a2a;
+      --border:        #2e2e2e;
+      --text:          #e0e0e0;
+      --text-muted:    #777;
+      --accent:        #ff5252;
+      --accent-glow:   rgba(255,82,82,0.18);
+      --accent-2:      #fff15c;
+      --mono:          'Space Mono', monospace;
+      --sans:          'Syne', sans-serif;
+      --radius:        12px;
+      --radius-lg:     20px;
+      --transition:    0.25s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 80px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 15% 10%, rgba(255,82,82,0.07) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 90% 85%, rgba(255,241,92,0.05) 0%, transparent 55%);
+      pointer-events: none; z-index: 0;
+    }
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none; z-index: 0;
+    }
+
+    .wrapper {
+      position: relative; z-index: 1;
+      width: 100%; max-width: 600px;
+      display: flex; flex-direction: column; gap: 20px;
+    }
+
+    /* ── Header ── */
+    header { padding-top: 24px; text-align: center; }
+
+    .tag {
+      display: inline-block;
+      font-family: var(--mono); font-size: 0.65rem;
+      letter-spacing: 0.18em; text-transform: uppercase;
+      color: var(--accent); border: 1px solid var(--accent);
+      border-radius: 100px; padding: 4px 12px; margin-bottom: 16px;
+      animation: fadeSlideDown 0.5s ease both;
+    }
+    h1 {
+      font-size: clamp(1.6rem, 5vw, 2.4rem); font-weight: 800;
+      line-height: 1.1; letter-spacing: -0.03em;
+      animation: fadeSlideDown 0.55s 0.05s ease both;
+    }
+    h1 em { font-style: normal; color: var(--accent); }
+    .subtitle {
+      margin-top: 10px; font-size: 0.88rem;
+      color: var(--text-muted); font-weight: 400;
+      animation: fadeSlideDown 0.55s 0.1s ease both;
+    }
+
+    .section-label {
+      font-family: var(--mono); font-size: 0.65rem;
+      letter-spacing: 0.15em; text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    /* ── Contract cards list ── */
+    #contractsList { display: flex; flex-direction: column; gap: 16px; }
+
+    /* ── Contract Card ── */
+    .contract-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      animation: popIn 0.3s ease both;
+      transition: border-color var(--transition);
+    }
+    .contract-card:focus-within {
+      border-color: var(--contract-color, var(--accent));
+    }
+
+    .contract-header {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .contract-color-dot {
+      width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
+      background: var(--contract-color, var(--accent));
+      box-shadow: 0 0 8px var(--contract-color, var(--accent));
+    }
+
+    .contract-name-input {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: var(--text); font-family: var(--sans);
+      font-size: 0.92rem; font-weight: 700; min-width: 0;
+    }
+    .contract-name-input::placeholder { color: var(--text-muted); font-weight: 400; }
+
+    .contract-badge {
+      font-family: var(--mono); font-size: 0.58rem;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--contract-color, var(--accent));
+      border: 1px solid var(--contract-color, var(--accent));
+      border-radius: 100px; padding: 2px 8px;
+      white-space: nowrap; opacity: 0.65; flex-shrink: 0;
+    }
+
+    .remove-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--text-muted); font-size: 1rem; line-height: 1;
+      padding: 0; border-radius: 6px; flex-shrink: 0;
+      min-width: 32px; min-height: 32px;
+      display: flex; align-items: center; justify-content: center;
+      transition: color var(--transition), background var(--transition);
+    }
+    .remove-btn:hover { color: var(--accent); background: rgba(255,82,82,0.1); }
+
+    .contract-fields {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+      padding: 16px 20px;
+    }
+    @media (max-width: 380px) {
+      .contract-fields { grid-template-columns: 1fr; }
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+
+    label {
+      font-size: 0.75rem; font-weight: 600;
+      color: var(--text-muted); letter-spacing: 0.02em;
+      transition: color var(--transition);
+    }
+    .field:focus-within label { color: var(--accent); }
+
+    .input-wrap { position: relative; display: flex; align-items: center; }
+
+    .input-prefix {
+      position: absolute; left: 13px;
+      font-family: var(--mono); font-size: 0.88rem;
+      color: var(--text-muted); pointer-events: none;
+      transition: color var(--transition);
+    }
+    .field:focus-within .input-prefix { color: var(--accent); }
+
+    input[type="number"] {
+      width: 100%; min-height: 48px;
+      background: var(--surface-2); border: 1.5px solid var(--border);
+      border-radius: var(--radius); color: var(--text);
+      font-family: var(--mono); font-size: 0.98rem;
+      padding: 0 12px 0 30px; outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+      -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    input[type="number"]:focus {
+      border-color: var(--accent);
+      background: #1f1a1a;
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    /* ── Mini result strip ── */
+    .contract-result {
+      border-top: 1px solid var(--border);
+      padding: 11px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+      background: rgba(255,255,255,0.015);
+    }
+
+    .result-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .pill {
+      font-family: var(--mono); font-size: 0.65rem;
+      background: var(--surface-3); border: 1px solid var(--border);
+      border-radius: 5px; padding: 3px 7px; color: var(--text-muted);
+    }
+    .pill span { color: var(--text); }
+
+    .result-total {
+      font-family: var(--mono); font-size: 1.1rem; font-weight: 700;
+      color: var(--contract-color, var(--accent));
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .result-total.empty { color: var(--text-muted); font-size: 0.75rem; font-weight: 400; }
+
+    /* ── Add button ── */
+    .add-btn {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      width: 100%; min-height: 52px; padding: 0 20px;
+      background: transparent; border: 1.5px dashed var(--border);
+      border-radius: var(--radius-lg); cursor: pointer;
+      color: var(--text-muted); font-family: var(--sans);
+      font-size: 0.88rem; font-weight: 600;
+      transition: border-color var(--transition), color var(--transition), background var(--transition);
+    }
+    .add-btn:hover {
+      border-color: var(--accent); color: var(--accent);
+      background: rgba(255,82,82,0.05);
+    }
+    .add-btn .plus { font-size: 1.3rem; line-height: 1; font-weight: 400; }
+
+    /* ── Comparison Panel ── */
+    #comparisonPanel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); overflow: hidden;
+      animation: fadeSlideUp 0.45s 0.2s ease both;
+    }
+
+    .comp-header {
+      padding: 16px 22px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .comp-empty {
+      padding: 32px 24px; text-align: center;
+      color: var(--text-muted); font-size: 0.85rem;
+    }
+    .comp-empty-icon { font-size: 2rem; display: block; margin-bottom: 10px; opacity: 0.4; }
+
+    .comp-rows { padding: 16px 22px; display: flex; flex-direction: column; gap: 16px; }
+
+    .comp-row { display: flex; flex-direction: column; gap: 7px; }
+
+    .comp-row-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+
+    .comp-row-name {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.82rem; font-weight: 600; min-width: 0; flex: 1;
+    }
+    .comp-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .comp-name-text {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    .comp-row-amount {
+      font-family: var(--mono); font-size: 0.92rem; font-weight: 700;
+      white-space: nowrap; flex-shrink: 0;
+    }
+
+    .comp-bar-track {
+      height: 7px; background: var(--surface-2);
+      border-radius: 100px; overflow: hidden;
+    }
+    .comp-bar-fill {
+      height: 100%; border-radius: 100px; width: 0;
+      transition: width 0.55s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    .winner-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-family: var(--mono); font-size: 0.58rem;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      background: rgba(255,241,92,0.1);
+      border: 1px solid rgba(255,241,92,0.3);
+      color: var(--accent-2); border-radius: 100px;
+      padding: 2px 7px; flex-shrink: 0;
+    }
+
+    /* ── Savings summary ── */
+    .comp-savings {
+      border-top: 1px solid var(--border);
+      margin: 0 22px;
+      padding: 14px 0;
+      display: flex; align-items: center;
+      justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .comp-savings-left { display: flex; flex-direction: column; gap: 3px; }
+    .comp-savings-label { font-size: 0.8rem; color: var(--text-muted); }
+    .comp-savings-desc { font-family: var(--mono); font-size: 0.65rem; color: var(--text-muted); opacity: 0.6; }
+    .comp-savings-amount {
+      font-family: var(--mono); font-size: 1.1rem; font-weight: 700;
+      color: var(--accent-2); white-space: nowrap;
+    }
+
+    /* ── Footer ── */
+    .footnote {
+      text-align: center; font-size: 0.72rem;
+      color: var(--text-muted); opacity: 0.55;
+      font-family: var(--mono);
+      animation: fadeSlideUp 0.5s 0.35s ease both;
+    }
+
+    /* ── Animations ── */
+    @keyframes fadeSlideDown {
+      from { opacity: 0; transform: translateY(-14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.97) translateY(10px); }
+      to   { opacity: 1; transform: scale(1)    translateY(0); }
+    }
+
+    @media (min-width: 480px) {
+      .contract-fields  { padding: 18px 28px; }
+      .contract-header  { padding: 14px 28px; }
+      .contract-result  { padding: 11px 28px; }
+      .comp-header      { padding: 16px 28px 12px; }
+      .comp-rows        { padding: 18px 28px; }
+      .comp-savings     { margin-left: 28px; margin-right: 28px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <header>
+    <div class="tag">24-Month Contract</div>
+    <h1>Internet Cost<br><em>Calculator</em></h1>
+    <p class="subtitle">Add multiple deals and find the cheapest over 24 months.</p>
+  </header>
+
+  <div class="section-label">// Contracts</div>
+  <div id="contractsList"></div>
+  <button class="add-btn" id="addBtn"><span class="plus">+</span> Add another contract</button>
+
+  <div class="section-label">// Comparison</div>
+  <div id="comparisonPanel">
+    <div class="comp-header">
+      <span class="section-label" style="margin:0">// Total cost over 24 months</span>
+    </div>
+    <div id="compBody">
+      <div class="comp-empty">
+        <span class="comp-empty-icon">📊</span>
+        Enter a monthly price above to see comparisons.
+      </div>
+    </div>
+  </div>
+
+  <p class="footnote">// All figures based on a 24-month contract (12 + 12 months)</p>
+
+</div>
+
+<script>
+  const COLORS = [
+    '#ff5252','#fff15c','#52c8ff','#b452ff','#52ffb4',
+    '#ff9b52','#ff52c8','#a8ff52','#52d6ff','#ffa0a0'
+  ];
+
+  let contracts = [];
+  let nextId    = 0;
+
+  const fmt = n => new Intl.NumberFormat('en-GB', {
+    style: 'currency', currency: 'GBP', minimumFractionDigits: 2
+  }).format(n);
+
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+  function calcContract(base, delta) {
+    const y2Price = base + delta;
+    return {
+      y1Total: base * 12,
+      y2Total: y2Price * 12,
+      grand:   base * 12 + y2Price * 12,
+      y2Price
+    };
+  }
+
+  // ── Create card DOM ──
+  function createCard(contract) {
+    const { id, color } = contract;
+    const div = document.createElement('div');
+    div.className   = 'contract-card';
+    div.dataset.id  = id;
+    div.style.setProperty('--contract-color', color);
+
+    div.innerHTML = `
+      <div class="contract-header">
+        <div class="contract-color-dot"></div>
+        <input class="contract-name-input" type="text"
+               placeholder="Provider / deal name…" maxlength="40"
+               value="${esc(contract.name)}" autocomplete="off" />
+        <span class="contract-badge">24 mo</span>
+        <button class="remove-btn" title="Remove" aria-label="Remove contract">✕</button>
+      </div>
+      <div class="contract-fields">
+        <div class="field">
+          <label>Monthly price — Year 1</label>
+          <div class="input-wrap">
+            <span class="input-prefix">£</span>
+            <input type="number" class="price-input"
+                   min="0" step="0.01" placeholder="0.00" inputmode="decimal"
+                   value="${contract.price || ''}" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Price increase — Month 13</label>
+          <div class="input-wrap">
+            <span class="input-prefix">£</span>
+            <input type="number" class="increase-input"
+                   min="0" step="0.01" placeholder="0.00" inputmode="decimal"
+                   value="${contract.increase || ''}" />
+          </div>
+        </div>
+      </div>
+      <div class="contract-result" id="result-${id}">
+        <div class="result-pills"></div>
+        <div class="result-total empty">Enter price above</div>
+      </div>
+    `;
+
+    div.querySelector('.remove-btn').addEventListener('click', () => removeContract(id));
+
+    div.querySelector('.contract-name-input').addEventListener('input', e => {
+      contract.name = e.target.value;
+      renderComparison();
+    });
+    div.querySelector('.price-input').addEventListener('input', e => {
+      contract.price = parseFloat(e.target.value) || 0;
+      updateCardResult(contract);
+      renderComparison();
+    });
+    div.querySelector('.increase-input').addEventListener('input', e => {
+      contract.increase = parseFloat(e.target.value) || 0;
+      updateCardResult(contract);
+      renderComparison();
+    });
+
+    return div;
+  }
+
+  function updateCardResult(contract) {
+    const wrap = document.getElementById(`result-${contract.id}`);
+    if (!wrap) return;
+    const pillsEl = wrap.querySelector('.result-pills');
+    const totalEl = wrap.querySelector('.result-total');
+    wrap.style.setProperty('--contract-color', contract.color);
+
+    if (!contract.price || contract.price <= 0) {
+      pillsEl.innerHTML = '';
+      totalEl.textContent = 'Enter price above';
+      totalEl.className = 'result-total empty';
+      return;
+    }
+
+    const { y1Total, y2Total, grand } = calcContract(contract.price, contract.increase || 0);
+    pillsEl.innerHTML =
+      `<div class="pill">Yr 1 <span>${fmt(y1Total)}</span></div>` +
+      `<div class="pill">Yr 2 <span>${fmt(y2Total)}</span></div>` +
+      (contract.increase > 0 ? `<div class="pill">+<span>${fmt(contract.increase)}</span>/mo</div>` : '');
+    totalEl.textContent = fmt(grand);
+    totalEl.className   = 'result-total';
+  }
+
+  // ── Add / Remove ──
+  function addContract() {
+    const id    = nextId++;
+    const color = COLORS[id % COLORS.length];
+    const contract = { id, name: '', price: 0, increase: 0, color };
+    contracts.push(contract);
+
+    const list = document.getElementById('contractsList');
+    const card = createCard(contract);
+    list.appendChild(card);
+    setTimeout(() => card.querySelector('.contract-name-input').focus(), 60);
+
+    renderComparison();
+    syncAddButton();
+  }
+
+  function removeContract(id) {
+    const card = document.querySelector(`.contract-card[data-id="${id}"]`);
+    if (card) {
+      card.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+      card.style.opacity    = '0';
+      card.style.transform  = 'translateY(-8px) scale(0.98)';
+      setTimeout(() => card.remove(), 220);
+    }
+    contracts = contracts.filter(c => c.id !== id);
+    renderComparison();
+    syncAddButton();
+  }
+
+  function syncAddButton() {
+    document.getElementById('addBtn').style.display =
+      contracts.length >= 6 ? 'none' : 'flex';
+  }
+
+  // ── Comparison panel ──
+  function renderComparison() {
+    const compBody = document.getElementById('compBody');
+    const active   = contracts.filter(c => c.price > 0);
+
+    if (active.length === 0) {
+      compBody.innerHTML = `
+        <div class="comp-empty">
+          <span class="comp-empty-icon">📊</span>
+          Enter a monthly price above to see comparisons.
+        </div>`;
+      return;
+    }
+
+    const results  = active.map(c => ({ ...c, ...calcContract(c.price, c.increase || 0) }));
+    const maxGrand = Math.max(...results.map(r => r.grand));
+    const minGrand = Math.min(...results.map(r => r.grand));
+    const savings  = maxGrand - minGrand;
+
+    const rowsHTML = results.map(r => {
+      const pct      = maxGrand > 0 ? (r.grand / maxGrand * 100).toFixed(1) : 100;
+      const isWinner = r.grand === minGrand && results.length > 1;
+      const name     = r.name || `Contract ${contracts.findIndex(c=>c.id===r.id)+1}`;
+      const opacity  = isWinner ? '1' : '0.5';
+      return `
+        <div class="comp-row">
+          <div class="comp-row-header">
+            <div class="comp-row-name">
+              <div class="comp-dot" style="background:${r.color};box-shadow:0 0 5px ${r.color}"></div>
+              <span class="comp-name-text">${esc(name)}</span>
+              ${isWinner ? '<span class="winner-badge">★ cheapest</span>' : ''}
+            </div>
+            <div class="comp-row-amount" style="color:${r.color}">${fmt(r.grand)}</div>
+          </div>
+          <div class="comp-bar-track">
+            <div class="comp-bar-fill"
+                 data-width="${pct}"
+                 style="background:${r.color};opacity:${opacity}"></div>
+          </div>
+        </div>`;
+    }).join('');
+
+    const savingsHTML = results.length > 1 ? `
+      <div class="comp-savings">
+        <div class="comp-savings-left">
+          <div class="comp-savings-label">Potential saving vs most expensive</div>
+          <div class="comp-savings-desc">over the full 24-month term</div>
+        </div>
+        <div class="comp-savings-amount">Save ${fmt(savings)}</div>
+      </div>` : '';
+
+    compBody.innerHTML = `<div class="comp-rows">${rowsHTML}</div>${savingsHTML}`;
+
+    // Animate bars
+    requestAnimationFrame(() => {
+      compBody.querySelectorAll('.comp-bar-fill').forEach((el, i) => {
+        const w = el.dataset.width;
+        setTimeout(() => { el.style.width = w + '%'; }, i * 70);
+      });
+    });
+  }
+
+  // ── Init ──
+  document.getElementById('addBtn').addEventListener('click', addContract);
+  addContract();
+  addContract();
+</script>
+
+</body>
+</html>
